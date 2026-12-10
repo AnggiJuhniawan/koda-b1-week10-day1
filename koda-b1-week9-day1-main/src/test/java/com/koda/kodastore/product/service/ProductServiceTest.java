@@ -1,79 +1,72 @@
-// package com.koda.kodastore.product.service;
+package com.koda.kodastore.product.service;
 
-// import static org.junit.jupiter.api.Assertions.assertEquals;
-// import static org.junit.jupiter.api.Assertions.assertThrows;
-// import static org.junit.jupiter.api.Assertions.assertTrue;
-// import static org.mockito.Mockito.mock;
-// import static org.mockito.Mockito.verify;
-// import static org.mockito.Mockito.verifyNoInteractions;
-// import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
-// import java.math.BigDecimal;
-// import java.util.Optional;
+import java.math.BigDecimal;
+import java.util.Optional;
 
-// import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-// import com.koda.kodastore.product.models.Product;
-// import com.koda.kodastore.product.repositories.ProductRepository;
-// import com.koda.kodastore.product.services.ProductService;
+import com.koda.kodastore.product.config.ProductProperties;
+import com.koda.kodastore.product.models.Product;
+import com.koda.kodastore.product.repositories.ProductRepository;
+import com.koda.kodastore.product.services.ProductService;
 
-// class ProductServiceTest {
+@ExtendWith(MockitoExtension.class)
+public class ProductServiceTest {
+    @Mock
+    private ProductRepository repository;
+    private ProductService service;
 
-// @Test
-// void shouldReturnProductWhenIdExists() {
+    @BeforeEach
+    void setup() {
+        ProductProperties properties = new ProductProperties(
+                new BigDecimal("1000"), 20);
 
-// // ARRANGE:
-// ProductRepository repository = mock(ProductRepository.class);
+        service = new ProductService(repository, properties);
+    }
 
-// Product product = new Product(
-// 1L,
-// "Keyboard",
-// new BigDecimal("350000"),
-// 10);
+    @Test
+    void shouldReturnProductWhenIdExists() {
+        // Arrange
+        Product product = new Product(
+                1L,
+                "Keyboard",
+                new BigDecimal("30000"), 5);
 
-// when(repository.findById(1L))
-// .thenReturn(Optional.of(product));
+        when(repository.findById(1L))
+                .thenReturn(Optional.of(product));
 
-// ProductService service = new ProductService(repository);
+        // ACT
+        Optional<Product> result = service.findById(1L);
 
-// // ACT:
-// Optional<Product> result = service.findById(1L);
+        // Assert
+        assertTrue(result.isPresent());
+        assertEquals(product, result.orElseThrow());
 
-// // ASSERT:
-// assertTrue(result.isPresent());
+        verify(repository).findById(1L);
+    }
 
-// assertEquals(product, result.orElseThrow());
+    // Product NOT FOUND
+    @Test
+    void shouldReturnEmptyWhenProductDoesNotExists() {
+        // Arrange
+        when(repository.findById(999L))
+                .thenReturn(Optional.empty());
+        // Act
+        Optional<Product> result = service.findById(999L);
 
-// verify(repository).findById(1L);
-
-// }
-
-// @Test
-// void shouldReturnEmptyWhenProductDoesNotExist() {
-
-// ProductRepository repository = mock(ProductRepository.class);
-
-// when(repository.findById(999L))
-// .thenReturn(Optional.empty());
-
-// ProductService service = new ProductService(repository);
-
-// assertTrue(service.findById(999L).isEmpty());
-
-// }
-
-// @Test
-// void shouldRejectInvalidProductId() {
-
-// ProductRepository repository = mock(ProductRepository.class);
-
-// ProductService service = new ProductService(repository);
-
-// assertThrows(
-// IllegalArgumentException.class,
-// () -> service.findById(-1L));
-
-// verifyNoInteractions(repository);
-
-// }
-// }
+        // Assert
+        assertTrue(result.isEmpty());
+        verify(repository).findById(999L);
+    }
+    // @ParameterizedTest
+    // @ValueSource(longs = {0L, -100L, 500L, 999L})
+}

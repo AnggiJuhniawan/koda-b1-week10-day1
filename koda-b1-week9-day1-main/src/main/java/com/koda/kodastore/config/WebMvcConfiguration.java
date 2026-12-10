@@ -6,6 +6,7 @@ import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import com.koda.kodastore.common.filter.CorrelationIdFilter;
 import com.koda.kodastore.common.interceptor.HandlerLoggingInterceptor;
 
 import lombok.RequiredArgsConstructor;
@@ -34,7 +35,10 @@ public class WebMvcConfiguration implements WebMvcConfigurer {
                 .allowedOrigins(allowedOrigins)
                 .allowedMethods("GET", "HEAD", "POST", "PUT", "DELETE", "PATCH")
                 .allowedHeaders(HttpHeaders.ACCEPT, HttpHeaders.CONTENT_TYPE)
-                .exposedHeaders(HttpHeaders.CONTENT_DISPOSITION, HttpHeaders.LOCATION)
+                .exposedHeaders(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        HttpHeaders.LOCATION,
+                        CorrelationIdFilter.HEADER_NAME)
                 .allowCredentials(false)
                 .maxAge(600);
 

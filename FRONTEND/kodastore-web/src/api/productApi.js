@@ -13,9 +13,15 @@ async function request(path, options = {}) {
   if (!response.ok) {
     const problem = await response.json().catch(() => null);
 
-    throw new Error(
-      problem?.detail || problem?.title || `HTTP Error ${response.status}`,
-    );
+    const correlationId =
+      response.headers.get("X-Correlation-ID") || problem?.correlationId;
+
+    const meesage =
+      problem?.detail || problem?.title || `HTTP Error ${response.status}`;
+
+    const reference = correlationId ? `| Reference: ${correlationId}` : "";
+
+    throw new Error(`${meesage} : ${reference}`);
   }
 
   return response;

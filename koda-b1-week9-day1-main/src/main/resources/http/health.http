@@ -1,9 +1,9 @@
 @baseUrl = http://localhost:9099
 
 ### Health
-GET {{baseUrl}}/actuator/health
+GET {{baseUrl}}/actuator/health/fileStorage
 ### Metrics
-GET {{baseUrl}}/actuator/metrics
+GET {{baseUrl}}/actuator/metrics/http.server.requests?status=404
 ### Logger
 GET {{baseUrl}}/actuator/loggers
 ### Info
@@ -12,6 +12,10 @@ GET {{baseUrl}}/actuator/info
 GET {{baseUrl}}/actuator/prometheus
 
 ### PRODUCT
+GET {{baseUrl}}/api/v1/products/1333
+Accept: application/json
+
+### CORS
 OPTIONS {{baseUrl}}/api/v1/products/
 Origin: http://localhost:5171
 Access-Control-Request-Method: POST
