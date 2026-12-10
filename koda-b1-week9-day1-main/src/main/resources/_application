@@ -1,0 +1,9 @@
+spring.application.name=kodastore
+# PORT
+server.port=9098
+spring.web.error.include-stacktrace=never
+spring.web.error.include-message=never
+server.shutdown=graceful
+spring.lifecycle.timeout-per-shutdown-phase=30s
+management.endpoints.web.exposure.include=health,metrics,info,loggers,prometheus
+management.endpoints.jackson.isolated-json-mapper=false

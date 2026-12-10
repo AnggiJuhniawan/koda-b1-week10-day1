@@ -1,0 +1,63 @@
+spring: 
+  application:
+    name: kodastore
+
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: "${kodastore.storage.max-file-size-bytes}B"
+      max-request-size: ${STORAGE_MAX_REQUEST_SIZE:6MB}
+      file-size-threshold: 0B
+    
+  mvc:
+    problemdetails:
+      enabled: true
+  web:
+    error:
+      include-stacktrace: never
+      include-message: never
+
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+
+server:
+  port: 9099
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+    
+  endpoint:
+    health:
+      show-details: never
+      
+logging:
+  level:
+    root: INFO
+    '[com.koda.kodastore]': INFO
+    
+kodastore:
+  product:
+    min-price: 1000
+    max-page-size: 100
+  
+  export:
+    enabled: false
+
+  cors:
+    allowed-origins: []
+
+  storage:
+    root-directory: ${STORAGE_ROOT:./storage/products}
+    max-file-size-bytes: ${STORAGE_MAX_FILE_SIZE_BYTES:5242880}
+
+springdoc:
+  api-docs:
+    enabled: false
+
+  swagger-ui:
+    csrf:
+      enabled: false

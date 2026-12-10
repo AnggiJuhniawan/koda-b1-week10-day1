@@ -1,0 +1,50 @@
+@baseUrl = http://localhost:9099
+
+### Health
+GET {{baseUrl}}/actuator/health
+### Metrics
+GET {{baseUrl}}/actuator/metrics
+### Logger
+GET {{baseUrl}}/actuator/loggers
+### Info
+GET {{baseUrl}}/actuator/info
+### Prometheus
+GET {{baseUrl}}/actuator/prometheus
+
+### PRODUCT
+OPTIONS {{baseUrl}}/api/v1/products/
+Origin: http://localhost:5171
+Access-Control-Request-Method: POST
+Access-Control-Request-Headers: content-type
+
+
+### PRODUCT Pagination
+GET {{baseUrl}}/api/v1/products?size=10
+Accept: application/json
+
+### CREATE PRODUCT
+POST {{baseUrl}}/api/v1/products
+Content-Type: application/json
+
+{
+    "name": "Test",
+    "price": 110,
+    "stock": 5
+}
+
+### UPDATE PRODUCT
+PUT {{baseUrl}}/api/v1/products/4
+Content-Type: application/json
+
+{
+    "name": "TEST 2",
+    "price": 5000,
+    "stock": 99
+}
+
+### DELETE PRODUCT
+DELETE {{baseUrl}}/api/v1/products/5
+
+### Check Export Feature
+GET {{baseUrl}}/api/v1/products/export/status
+Accept: application/json
