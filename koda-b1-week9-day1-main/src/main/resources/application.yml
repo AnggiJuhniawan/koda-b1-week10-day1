@@ -71,7 +71,7 @@ logging:
     '[com.koda.kodastore]': INFO
   
   pattern:
-    level: "%5p [correlationId=%X{correlationId:-none}]"
+    level: "%5p [CorrelationId=%X{CorrelationId:-none}]"
     
 kodastore:
   product:

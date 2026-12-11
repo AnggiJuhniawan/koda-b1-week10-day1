@@ -4,7 +4,9 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.koda.kodastore.common.aspect.TrackExecutionTime;
 import com.koda.kodastore.product.config.ProductProperties;
@@ -40,15 +42,15 @@ public class ProductService {
     }
 
     @TrackExecutionTime
+    @Transactional(readOnly = true)
     public Optional<Product> findById(long id) {
-        if (id <= 0) {
-            throw new IllegalArgumentException("id <= 0");
-        }
+        validateId(id);
         return repository.findById(id);
     }
 
     @TrackExecutionTime
-    public ProductPage findPage(long afterId, int size) {
+    @Transactional(readOnly = true)
+    public ProductPage findPage(Long afterId, int size) {
         if (afterId < 0) {
             throw new InvalidProductRequestException("Tidak boleh negativ");
         }
@@ -57,7 +59,10 @@ public class ProductService {
             throw new InvalidProductRequestException("Page size must be between 1 and 100");
         }
 
-        List<Product> results = repository.findAfter(afterId, size + 1);
+        // tambahkan
+        var pageable = PageRequest.of(0, size + 1);
+
+        List<Product> results = repository.findByIdGreaterThanOrderByIdAsc(afterId, pageable);
 
         boolean hasMore = results.size() > size;
         List<Product> items = hasMore
@@ -65,7 +70,7 @@ public class ProductService {
                 : results;
 
         Long nextCursor = hasMore
-                ? items.getLast().id()
+                ? items.getLast().getId()
                 : null;
 
         return new ProductPage(items, nextCursor);
@@ -73,12 +78,13 @@ public class ProductService {
 
     // CREATE
     @TrackExecutionTime
+    @Transactional
     public Product create(String name, BigDecimal price, int stock) {
         validatePrice(price);
 
-        String normalizedName = normalizeName(name);
+        Product product = new Product(normalizeName(name), price, stock);
 
-        return repository.create(normalizedName, price, stock);
+        return repository.save(product);
     }
 
     private void validatePrice(BigDecimal price) {
@@ -89,19 +95,30 @@ public class ProductService {
 
     // UPDATE
     @TrackExecutionTime
+    @Transactional
     public Optional<Product> update(
             long id, String name, BigDecimal price, int stock) {
         validateId(id);
         validatePrice(price);
-        Product replacement = new Product(id, normalizeName(name), price, stock);
-        return repository.update(replacement);
+
+        return repository.findById(id)
+                .map(product -> {
+                    product.updateDetails(
+                            normalizeName(name), price, stock);
+                    return repository.save(product);
+                });
     }
 
     // DELETE
     @TrackExecutionTime
+    @Transactional
     public boolean deleteById(long id) {
         validateId(id);
-        return repository.deleteById(id);
+        return repository.findById(id)
+                .map(product -> {
+                    repository.delete(product);
+                    return true;
+                }).orElse(false);
     }
 
     private String normalizeName(String name) {

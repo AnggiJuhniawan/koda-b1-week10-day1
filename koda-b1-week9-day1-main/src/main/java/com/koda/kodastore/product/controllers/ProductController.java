@@ -1,7 +1,6 @@
 package com.koda.kodastore.product.controllers;
 
 import java.net.URI;
-import java.util.Objects;
 
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -33,17 +32,15 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
+import lombok.RequiredArgsConstructor;
 
 // @CrossOrigin(origins = "http://localhost:5173")
 @Tag(name = "Product", description = "Product Management API")
 @RestController
 @RequestMapping("/api/v1/products")
+@RequiredArgsConstructor
 public class ProductController {
         private final ProductService service;
-
-        public ProductController(ProductService service) {
-                this.service = Objects.requireNonNull(service);
-        }
 
         @Operation(summary = "Get Product by ID", description = "Info Product by ID")
         @ApiResponses({
@@ -85,7 +82,7 @@ public class ProductController {
                                 request.stock());
                 URI location = UriComponentsBuilder
                                 .fromPath("/api/v1/products/{id}")
-                                .buildAndExpand(product.id())
+                                .buildAndExpand(product.getId())
                                 .toUri();
                 return ResponseEntity.created(location)
                                 .body(ProductResponse.from(product));
@@ -105,12 +102,9 @@ public class ProductController {
         @DeleteMapping("/{id}")
         public ResponseEntity<Void> delete(
                         @PathVariable("id") @Positive long id) {
-                boolean deleted = service.deleteById(id);
-                if (!deleted)
+                if (!service.deleteById(id))
                         throw new ProductNotFoundException(id);
-                return deleted
-                                ? ResponseEntity.noContent().build()
-                                : ResponseEntity.notFound().build();
+                return ResponseEntity.noContent().build();
         }
 
         // @ExceptionHandler(ProductRuleViolationException.class)

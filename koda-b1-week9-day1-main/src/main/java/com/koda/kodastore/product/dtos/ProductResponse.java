@@ -11,9 +11,9 @@ public record ProductResponse(
         boolean available) {
     public static ProductResponse from(Product product) {
         return new ProductResponse(
-                product.id(),
-                product.name(),
-                product.price(),
-                product.stock() > 0);
+                product.getId(),
+                product.getName(),
+                product.getPrice(),
+                product.getStock() > 0);
     }
 }
