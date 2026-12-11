@@ -32,22 +32,22 @@ Content-Type: application/json
 
 {
     "name": "Test",
-    "price": 110,
+    "price": 1100,
     "stock": 5
 }
 
 ### UPDATE PRODUCT
-PUT {{baseUrl}}/api/v1/products/4
+PUT {{baseUrl}}/api/v1/products/1
 Content-Type: application/json
 
 {
-    "name": "TEST 2",
-    "price": 5000,
+    "name": "ChandraBean",
+    "price": 50001,
     "stock": 99
 }
 
 ### DELETE PRODUCT
-DELETE {{baseUrl}}/api/v1/products/5
+DELETE {{baseUrl}}/api/v1/products/4
 
 ### Check Export Feature
 GET {{baseUrl}}/api/v1/products/export/status

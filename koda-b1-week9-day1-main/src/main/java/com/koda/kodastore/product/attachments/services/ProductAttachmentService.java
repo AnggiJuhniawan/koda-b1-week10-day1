@@ -10,8 +10,6 @@ import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -19,7 +17,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.koda.kodastore.product.attachments.models.AttachmentDownload;
 import com.koda.kodastore.product.attachments.models.ProductAttachment;
-import com.koda.kodastore.product.attachments.repositories.AttachmentRepository;
 import com.koda.kodastore.product.exception.ProductNotFoundException;
 import com.koda.kodastore.product.repositories.ProductRepository;
 import com.koda.kodastore.storage.config.FileStorageProperties;
@@ -28,17 +25,16 @@ import com.koda.kodastore.storage.services.FileStorageService;
 import com.koda.kodastore.storage.services.FileValidationService;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class ProductAttachmentService {
-
-    private static final Logger log = LoggerFactory.getLogger(
-            ProductAttachmentService.class);
 
     private final ProductRepository productRepository;
 
-    private final AttachmentRepository attachmentRepository;
+    private final AttachmentService attachmentService;
 
     private final FileValidationService validationService;
 
@@ -50,112 +46,153 @@ public class ProductAttachmentService {
     // untuk setiap instance aplikasi.
     private final Semaphore processingPermits = new Semaphore(4);
 
-    public ProductAttachment upload(
-            long productId,
-            MultipartFile file) {
-
-        // 1. Memastikan produk tersedia.
-        requireProduct(productId);
-
-        // 2. Melakukan validasi awal.
+    // UPLOAD
+    public ProductAttachment upload(long productId, MultipartFile file) {
         var allowedType = validationService.validateRequest(file);
 
-        // 3. Membatasi concurrent file processing.
-        if (!processingPermits.tryAcquire()) {
+        boolean acquired = processingPermits.tryAcquire();
+        if (!acquired) {
+            throw new AttachmentException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "file Processing is busy. Please try again later");
 
-            throw new AttachmentException(
-                    HttpStatus.SERVICE_UNAVAILABLE,
-                    "File processing is busy. Please try again later");
         }
 
         Path stagedFile = null;
+        UUID fileId = null;
+        boolean storedInFileSystem = false;
 
         try {
+            stagedFile = Files.createTempFile("kodastore-upload-", ".tmp");
+            long actualSize = copyBounded(file, stagedFile);
+            validationService.validateContent(stagedFile, allowedType);
 
-            // 4. Membuat temporary staging file.
-            stagedFile = Files.createTempFile(
-                    "kodastore-upload-",
-                    ".tmp");
-
-            // 5. Menyalin file dengan batas ukuran aktual.
-            long actualSize = copyBounded(
-                    file,
-                    stagedFile);
-
-            // 6. Memeriksa tipe dan struktur file.
-            validationService.validateContent(
-                    stagedFile,
-                    allowedType);
-
-            // 7. Membuat identifier dari server.
-            UUID fileId = UUID.randomUUID();
-
-            // 8. Menyimpan metadata sebagai immutable object.
+            fileId = UUID.randomUUID();
             var attachment = new ProductAttachment(
-                    fileId,
-                    productId,
-                    file.getOriginalFilename(),
-                    allowedType.contentType(),
-                    actualSize,
-                    Instant.now());
+                fileId, 
+                productId, 
+                file.getOriginalFilename(), 
+                allowedType.contentType(), 
+                actualSize, 
+                Instant.now());
+            storageService.store(fileId, stagedFile);
+            storedInFileSystem = true;
 
-            // 9. Menyimpan file yang sudah divalidasi.
-            storageService.store(
-                    fileId,
-                    stagedFile);
-
-            // 10. Menyimpan metadata.
-            try {
-
-                if (!attachmentRepository
-                        .insertIfAbsent(attachment)) {
-
-                    throw new IllegalStateException(
-                            "Attachment identifier already exists");
-                }
-
-            } catch (RuntimeException e) {
-
-                // Compensation jika metadata gagal disimpan.
-                try {
-
-                    storageService.delete(fileId);
-
-                } catch (IOException cleanupError) {
-
-                    e.addSuppressed(cleanupError);
-
-                    log.error(
-                            "Attachment compensation failed",
-                            cleanupError);
-                }
-
-                throw e;
-            }
-
-            log.info(
-                    "Attachment uploaded: fileId={}, productId={}, size={}",
-                    fileId,
-                    productId,
-                    actualSize);
-
-            return attachment;
-
-        } catch (IOException e) {
-
-            throw new UncheckedIOException(
-                    "Unable to process attachment",
-                    e);
-
-        } finally {
-
-            // 11. Bersihkan temporary file.
-            cleanup(stagedFile);
-
-            // 12. Kembalikan permit meskipun proses gagal.
-            processingPermits.release();
+            if(TransactionSynchronizationManager.isSynchronizationActive()) [
+                UUID targetFileId = fileId;
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCompletion(int status)
+                });
+            ]
         }
     }
+
+    // public ProductAttachment upload(
+    // long productId,
+    // MultipartFile file) {
+
+    // // 1. Memastikan produk tersedia.
+    // requireProduct(productId);
+
+    // // 2. Melakukan validasi awal.
+    // var allowedType = validationService.validateRequest(file);
+
+    // // 3. Membatasi concurrent file processing.
+    // if (!processingPermits.tryAcquire()) {
+
+    // throw new AttachmentException(
+    // HttpStatus.SERVICE_UNAVAILABLE,
+    // "File processing is busy. Please try again later");
+    // }
+
+    // Path stagedFile = null;
+
+    // try {
+
+    // // 4. Membuat temporary staging file.
+    // stagedFile = Files.createTempFile(
+    // "kodastore-upload-",
+    // ".tmp");
+
+    // // 5. Menyalin file dengan batas ukuran aktual.
+    // long actualSize = copyBounded(
+    // file,
+    // stagedFile);
+
+    // // 6. Memeriksa tipe dan struktur file.
+    // validationService.validateContent(
+    // stagedFile,
+    // allowedType);
+
+    // // 7. Membuat identifier dari server.
+    // UUID fileId = UUID.randomUUID();
+
+    // // 8. Menyimpan metadata sebagai immutable object.
+    // var attachment = new ProductAttachment(
+    // fileId,
+    // productId,
+    // file.getOriginalFilename(),
+    // allowedType.contentType(),
+    // actualSize,
+    // Instant.now());
+
+    // // 9. Menyimpan file yang sudah divalidasi.
+    // storageService.store(
+    // fileId,
+    // stagedFile);
+
+    // // 10. Menyimpan metadata.
+    // try {
+
+    // if (!attachmentRepository
+    // .insertIfAbsent(attachment)) {
+
+    // throw new IllegalStateException(
+    // "Attachment identifier already exists");
+    // }
+
+    // } catch (RuntimeException e) {
+
+    // // Compensation jika metadata gagal disimpan.
+    // try {
+
+    // storageService.delete(fileId);
+
+    // } catch (IOException cleanupError) {
+
+    // e.addSuppressed(cleanupError);
+
+    // log.error(
+    // "Attachment compensation failed",
+    // cleanupError);
+    // }
+
+    // throw e;
+    // }
+
+    // log.info(
+    // "Attachment uploaded: fileId={}, productId={}, size={}",
+    // fileId,
+    // productId,
+    // actualSize);
+
+    // return attachment;
+
+    // } catch (IOException e) {
+
+    // throw new UncheckedIOException(
+    // "Unable to process attachment",
+    // e);
+
+    // } finally {
+
+    // // 11. Bersihkan temporary file.
+    // cleanup(stagedFile);
+
+    // // 12. Kembalikan permit meskipun proses gagal.
+    // processingPermits.release();
+    // }
+    // }
 
     public AttachmentDownload download(
             long productId,

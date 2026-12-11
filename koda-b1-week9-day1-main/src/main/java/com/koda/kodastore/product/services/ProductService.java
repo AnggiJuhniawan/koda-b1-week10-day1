@@ -106,6 +106,7 @@ public class ProductService {
                     product.updateDetails(
                             normalizeName(name), price, stock);
                     return repository.save(product);
+                    // return product;
                 });
     }
 
