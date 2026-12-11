@@ -1,16 +1,18 @@
 package com.koda.kodastore.exception;
 
 import java.io.UncheckedIOException;
+import java.sql.SQLException;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.TransactionException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
@@ -22,14 +24,12 @@ import com.koda.kodastore.product.exception.ProductNotFoundException;
 import com.koda.kodastore.product.exception.ProductRuleViolationException;
 import com.koda.kodastore.storage.exception.AttachmentException;
 
+import lombok.extern.slf4j.Slf4j;
+
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @RestControllerAdvice
+@Slf4j
 public class GlobalExceptionHandler {
-
-        private static final Logger log = LoggerFactory.getLogger(
-                        GlobalExceptionHandler.class);
-
-        // ATTACHMENT VALIDATION
 
         @ExceptionHandler(AttachmentException.class)
         public ResponseEntity<ProblemDetail> handleAttachment(
@@ -40,8 +40,6 @@ public class GlobalExceptionHandler {
                                 e.getMessage());
         }
 
-        // PRODUCT NOT FOUND
-
         @ExceptionHandler(ProductNotFoundException.class)
         public ResponseEntity<ProblemDetail> handleNotFound(
                         ProductNotFoundException e) {
@@ -50,8 +48,6 @@ public class GlobalExceptionHandler {
                                 HttpStatus.NOT_FOUND,
                                 e.getMessage());
         }
-
-        // INVALID PRODUCT REQUEST
 
         @ExceptionHandler(InvalidProductRequestException.class)
         public ResponseEntity<ProblemDetail> handleInvalidRequest(
@@ -62,8 +58,6 @@ public class GlobalExceptionHandler {
                                 e.getMessage());
         }
 
-        // BUSINESS RULE VIOLATION
-
         @ExceptionHandler(ProductRuleViolationException.class)
         public ResponseEntity<ProblemDetail> handleBusinessRule(
                         ProductRuleViolationException e) {
@@ -72,8 +66,6 @@ public class GlobalExceptionHandler {
                                 HttpStatus.valueOf(422),
                                 e.getMessage());
         }
-
-        // MAXIMUM UPLOAD SIZE
 
         @ExceptionHandler(MaxUploadSizeExceededException.class)
         public ResponseEntity<ProblemDetail> handleUploadSize(
@@ -84,8 +76,6 @@ public class GlobalExceptionHandler {
                                 "Upload exceeds the allowed size");
         }
 
-        // MISSING MULTIPART FILE
-
         @ExceptionHandler(MissingServletRequestPartException.class)
         public ResponseEntity<ProblemDetail> handleMissingPart(
                         MissingServletRequestPartException e) {
@@ -95,28 +85,86 @@ public class GlobalExceptionHandler {
                                 "Required multipart part is missing");
         }
 
-        // FILE SYSTEM ERROR
-
         @ExceptionHandler(UncheckedIOException.class)
         public ResponseEntity<ProblemDetail> handleStorageError(
                         UncheckedIOException e) {
 
-                // Detail error hanya pada internal server log.
                 log.error(
                                 "File processing I/O failure",
                                 e);
 
-                // Response yang aman untuk client.
                 return problem(
                                 HttpStatus.INTERNAL_SERVER_ERROR,
                                 "Unable to process file");
         }
 
-        // REUSABLE PROBLEM DETAILS
+        @ExceptionHandler(DataIntegrityViolationException.class)
+        public ResponseEntity<ProblemDetail> handleDataIntegrity(
+                        DataIntegrityViolationException e) {
+
+                String sqlState = extractSqlState(e);
+
+                log.warn(
+                                "Database integrity violation: sqlState={}",
+                                sqlState,
+                                e);
+
+                if ("23503".equals(sqlState)) {
+                        return problem(
+                                        HttpStatus.CONFLICT,
+                                        "Operation conflicts with related data");
+                }
+
+                if ("23505".equals(sqlState)) {
+                        return problem(
+                                        HttpStatus.CONFLICT,
+                                        "The resource conflicts with existing data");
+                }
+
+                return problem(
+                                HttpStatus.INTERNAL_SERVER_ERROR,
+                                "Unable to complete the database operation");
+        }
+
+        @ExceptionHandler(DataAccessException.class)
+        public ResponseEntity<ProblemDetail> handleDatabaseError(
+                        DataAccessException e) {
+
+                log.error("Database operation failed", e);
+
+                return problem(
+                                HttpStatus.INTERNAL_SERVER_ERROR,
+                                "Unable to complete the database operation");
+        }
+
+        @ExceptionHandler(TransactionException.class)
+        public ResponseEntity<ProblemDetail> handleTransactionError(
+                        TransactionException e) {
+
+                log.error("Database transaction failed", e);
+
+                return problem(
+                                HttpStatus.INTERNAL_SERVER_ERROR,
+                                "Unable to complete the transaction");
+        }
+
+        private String extractSqlState(Throwable exception) {
+                Throwable current = exception;
+
+                while (current != null) {
+                        if (current instanceof SQLException sqlException) {
+                                return sqlException.getSQLState();
+                        }
+                        current = current.getCause();
+                }
+
+                return null;
+        }
 
         private ResponseEntity<ProblemDetail> problem(
                         HttpStatus status,
                         String message) {
+
                 ProblemDetail detail = ProblemDetail.forStatusAndDetail(
                                 status,
                                 message);
@@ -129,8 +177,7 @@ public class GlobalExceptionHandler {
 
                 return ResponseEntity
                                 .status(status)
-                                .contentType(
-                                                MediaType.APPLICATION_PROBLEM_JSON)
+                                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
                                 .body(detail);
         }
 }

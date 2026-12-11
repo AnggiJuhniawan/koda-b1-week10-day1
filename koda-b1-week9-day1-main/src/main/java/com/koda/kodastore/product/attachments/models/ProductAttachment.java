@@ -13,7 +13,6 @@ import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 import lombok.AccessLevel;
-import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -22,7 +21,6 @@ import lombok.NoArgsConstructor;
 @Table(name = "file_metadata")
 @Data
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-@AllArgsConstructor
 public class ProductAttachment implements Persistable<UUID> {
     @Id
     @Column(name = "id", nullable = false, updatable = false)
@@ -46,6 +44,21 @@ public class ProductAttachment implements Persistable<UUID> {
     @Transient
     @Getter(AccessLevel.NONE)
     private boolean newEntity = true;
+
+    public ProductAttachment(
+            UUID id,
+            long productId,
+            String originalFilename,
+            String contentType,
+            long fileSize,
+            Instant createdAt) {
+        this.id = id;
+        this.productId = productId;
+        this.originalFilename = originalFilename;
+        this.contentType = contentType;
+        this.fileSize = fileSize;
+        this.createdAt = createdAt;
+    }
 
     @Override
     public boolean isNew() {

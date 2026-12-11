@@ -19,11 +19,12 @@ import lombok.extern.slf4j.Slf4j;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class AttachmentService {
+public class AttachmentMetadataService {
+
     private final AttachmentRepository repository;
+
     private final FileStorageService storageService;
 
-    // Create
     @Transactional
     public ProductAttachment create(ProductAttachment attachment) {
         registerCompensation(attachment.getId());
@@ -43,7 +44,7 @@ public class AttachmentService {
                         if (status == STATUS_ROLLED_BACK) {
                             cleanupStoredFile(fileId);
                         } else if (status == STATUS_UNKNOWN) {
-                            log.error("Unkown Attachment transaction status: fileId={}", fileId);
+                            log.error("Unknown attachment transaction status: fileId={}", fileId);
                         }
                     }
                 });
@@ -52,10 +53,9 @@ public class AttachmentService {
     private void cleanupStoredFile(UUID fileId) {
         try {
             storageService.delete(fileId);
-
             log.warn("Attachment file removed after rollback: fileId={}", fileId);
         } catch (IOException | RuntimeException e) {
-            log.error("Attachment compensation failed: fileId={}", fileId);
+            log.error("Attachment compensation failed: fileId={}", fileId, e);
         }
     }
 }
